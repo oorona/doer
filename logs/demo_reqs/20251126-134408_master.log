@@ -1,0 +1,18 @@
+[37m[INFO ][0m Fresh run for project 'demo_reqs'.
+[35m[DOER][0m Run ID: 20251126-134408 | Project: demo_reqs | Mode: DEBUG | OnFail: stop
+----------------------------------------------------------------
+[33m[WARN][0m No secrets file found for project 'demo_reqs', continuing without decryption.
+[35m[DEBUG][0m +------------------------------------+
+[35m[DEBUG][0m |01_require_bin.sh                   |
+[35m[DEBUG][0m |Verify required binary is available.|
+[35m[DEBUG][0m +------------------------------------+
+[35m[DEBUG][0m Run '01_require_bin.sh '? (y=run, s=skip task, q=abort run) > [36m[RUN ][0m 01_require_bin.sh  ...
+[34m[OUTPUT][0m Required binary 'echo' is available.
+[32m[OK  ][0m 01_require_bin.sh  (Completed in 0s)
+[35m[DEBUG][0m +--------------------------------------------+
+[35m[DEBUG][0m |02_require_file.sh                          |
+[35m[DEBUG][0m |Check a required file exists and display it.|
+[35m[DEBUG][0m +--------------------------------------------+
+[35m[DEBUG][0m Run '02_require_file.sh'? (y=run, s=skip task, q=abort run) > [31m[ERROR][0m Requirements not met for 02_require_file.sh
+[31m[ERROR][0m Missing files: /tmp/required_file_demo
+[35m[DEBUG][0m Requirements missing. Choose: r=rerun check, s=skip task, q=abort run > 

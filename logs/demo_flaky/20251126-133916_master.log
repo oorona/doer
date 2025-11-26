@@ -1,0 +1,25 @@
+[37m[INFO ][0m Resuming run for project 'demo_flaky'.
+[35m[DOER][0m Run ID: 20251126-133916 | Project: demo_flaky | Mode: DEBUG | OnFail: stop
+----------------------------------------------------------------
+[33m[WARN][0m No secrets file found for project 'demo_flaky', continuing without decryption.
+[33m[SKIP][0m 01_prepare.sh   (Already completed)
+[35m[DEBUG][0m +---------------------------------------------------+
+[35m[DEBUG][0m |02_fail_once.sh                                    |
+[35m[DEBUG][0m |Intentionally fail once until the flag file exists.|
+[35m[DEBUG][0m +---------------------------------------------------+
+[35m[DEBUG][0m Run '02_fail_once.sh'? (y=run, s=skip task, q=abort run) > [36m[RUN ][0m 02_fail_once.sh ...
+[34m[OUTPUT][0m Intentional failure to exercise resume/rotate. Create /tmp/doer-demo-flaky/ok_to_continue to pass next time.
+[31m[FAIL][0m 02_fail_once.sh (Exit 2)
+[35m[DEBUG][0m Task failed. Choose: r=rerun, c=continue next, q=abort > [36m[RUN ][0m 02_fail_once.sh ...
+[34m[OUTPUT][0m Intentional failure to exercise resume/rotate. Create /tmp/doer-demo-flaky/ok_to_continue to pass next time.
+[31m[FAIL][0m 02_fail_once.sh (Exit 2)
+[35m[DEBUG][0m Task failed. Choose: r=rerun, c=continue next, q=abort > [33m[WARN][0m Continuing after failure (user choice)
+[35m[DEBUG][0m +---------------------------------------------------------------+
+[35m[DEBUG][0m |03_mark_ok.sh                                                  |
+[35m[DEBUG][0m |Write the flag file so the failure step passes on the next run.|
+[35m[DEBUG][0m +---------------------------------------------------------------+
+[35m[DEBUG][0m Run '03_mark_ok.sh  '? (y=run, s=skip task, q=abort run) > [36m[RUN ][0m 03_mark_ok.sh   ...
+[34m[OUTPUT][0m Marking flag so next run passes failure step.
+[32m[OK  ][0m 03_mark_ok.sh   (Completed in 0s)
+----------------------------------------------------------------
+[32m[DONE][0m Completed run in 44s

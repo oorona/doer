@@ -1,0 +1,6 @@
+[37m[INFO ][0m Fresh run for project 'demo_transfer'.
+[35m[DOER][0m Run ID: 20251126-135212 | Project: demo_transfer | Mode: NORMAL | OnFail: stop
+----------------------------------------------------------------
+Enter password for secrets 'demo_transfer:demo_transfer.enc': 
+error reading input file
+[31m[ERROR][0m Failed to decrypt secrets file './demos/demo_transfer/demo_transfer.enc'. Ensure password and openssl support for -pbkdf2/-iter 100000.

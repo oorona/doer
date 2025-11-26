@@ -1,0 +1,1 @@
+Intentional failure to exercise resume/rotate. Create /tmp/doer-demo-flaky/ok_to_continue to pass next time.

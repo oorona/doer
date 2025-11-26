@@ -1,0 +1,15 @@
+[37m[INFO ][0m Resuming run for project 'demo_db'.
+[35m[DOER][0m Run ID: 20251126-140915 | Project: demo_db | Mode: DEBUG | OnFail: stop
+----------------------------------------------------------------
+Enter password for secrets 'demo_db:demo_db.enc': 
+[33m[SKIP][0m 01_check_secret.sh        (Already completed)
+[33m[SKIP][0m 02_connect_stub.sh        (Already completed)
+[35m[DEBUG][0m +---------------------------------------------------------+
+[35m[DEBUG][0m |03_assert_secret_value.sh                                |
+[35m[DEBUG][0m |Assert decrypted DB_PASS matches the expected test value.|
+[35m[DEBUG][0m +---------------------------------------------------------+
+[35m[DEBUG][0m Run '03_assert_secret_value.sh'? (y=run, s=skip task, q=abort run) > [36m[RUN ][0m 03_assert_secret_value.sh ...
+[34m[OUTPUT][0m DB_PASS matches expected test value.
+[32m[OK  ][0m 03_assert_secret_value.sh (Completed in 0s)
+----------------------------------------------------------------
+[32m[DONE][0m Completed run in 3s

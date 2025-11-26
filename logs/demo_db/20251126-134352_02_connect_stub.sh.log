@@ -1,0 +1,2 @@
+Connecting with secret of length 4
+select 1 from dual;

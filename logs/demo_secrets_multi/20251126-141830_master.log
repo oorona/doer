@@ -1,0 +1,15 @@
+[37m[INFO ][0m Fresh run for project 'demo_secrets_multi'.
+[35m[DOER][0m Run ID: 20251126-141830 | Project: demo_secrets_multi | Mode: DEBUG | OnFail: stop
+----------------------------------------------------------------
+Enter password for secrets 'demo_secrets_multi:demo_secrets_multi.enc': 
+[35m[DEBUG][0m +-------------------------------------------------+
+[35m[DEBUG][0m |01_show_secrets.sh                               |
+[35m[DEBUG][0m |Print multiple secrets loaded from decrypted env.|
+[35m[DEBUG][0m +-------------------------------------------------+
+[35m[DEBUG][0m Run '01_show_secrets.sh'? (y=run, s=skip task, q=abort run) > [36m[RUN ][0m 01_show_secrets.sh ...
+[34m[OUTPUT][0m API_TOKEN=token123
+[34m[OUTPUT][0m SECOND_SECRET=second456
+[34m[OUTPUT][0m THIRD_SECRET=third789
+[32m[OK  ][0m 01_show_secrets.sh (Completed in 0s)
+----------------------------------------------------------------
+[32m[DONE][0m Completed run in 4s

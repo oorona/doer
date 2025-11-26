@@ -1,0 +1,6 @@
+[37m[INFO ][0m Fresh run for project 'demo_transfer'.
+[35m[DOER][0m Run ID: 20251126-134549 | Project: demo_transfer | Mode: NORMAL | OnFail: stop
+----------------------------------------------------------------
+[33m[WARN][0m No secrets file found for project 'demo_transfer', continuing without decryption.
+[31m[ERROR][0m Requirements not met for 01_create_file.sh  
+[31m[ERROR][0m Missing env: BASE_PAYLOAD_DIR

@@ -1,0 +1,9 @@
+[37m[INFO ][0m Previous run markers archived. Starting fresh.
+[35m[DOER][0m Run ID: 20251126-134058 | Project: demo_flaky | Mode: DEBUG | OnFail: stop
+----------------------------------------------------------------
+[33m[WARN][0m No secrets file found for project 'demo_flaky', continuing without decryption.
+[35m[DEBUG][0m +-------------------------------------------------------------+
+[35m[DEBUG][0m |01_prepare.sh                                                |
+[35m[DEBUG][0m |Prepare workspace for the flaky demo and reset the flag file.|
+[35m[DEBUG][0m +-------------------------------------------------------------+
+[35m[DEBUG][0m Run '01_prepare.sh  '? (y=run, s=skip task, q=abort run) > [31m[ABORT][0m 01_prepare.sh   (User requested)

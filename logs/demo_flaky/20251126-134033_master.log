@@ -1,0 +1,15 @@
+[37m[INFO ][0m Resuming run for project 'demo_flaky'.
+[35m[DOER][0m Run ID: 20251126-134033 | Project: demo_flaky | Mode: DEBUG | OnFail: stop
+----------------------------------------------------------------
+[33m[WARN][0m No secrets file found for project 'demo_flaky', continuing without decryption.
+[33m[SKIP][0m 01_prepare.sh   (Already completed)
+[35m[DEBUG][0m +---------------------------------------------------+
+[35m[DEBUG][0m |02_fail_once.sh                                    |
+[35m[DEBUG][0m |Intentionally fail once until the flag file exists.|
+[35m[DEBUG][0m +---------------------------------------------------+
+[35m[DEBUG][0m Run '02_fail_once.sh'? (y=run, s=skip task, q=abort run) > [36m[RUN ][0m 02_fail_once.sh ...
+[34m[OUTPUT][0m Flag found, passing after previous failure.
+[32m[OK  ][0m 02_fail_once.sh (Completed in 0s)
+[33m[SKIP][0m 03_mark_ok.sh   (Already completed)
+----------------------------------------------------------------
+[32m[DONE][0m Completed run in 10s
