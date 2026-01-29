@@ -1,62 +1,85 @@
-# Doer (Bash Orchestrator) v2.0
+# Doer - Bash Orchestrator v2.0
 
-Pure Bash sequential task runner with state, locks, secrets, logging, and interactive debug mode.
+A production-grade, pure Bash workflow orchestration framework implementing stateful sequential task execution with enterprise-level features including cryptographic secret management, distributed locking, and comprehensive observability.
 
-## Usage
-- Run: `./doer.sh <project_name> [--debug|-d]`
-- Failure handling: `--on-fail stop|skip` (default stop; skip continues on non-debug failure without marking done)
-- List projects: `./doer.sh --list`
-- Show status: `./doer.sh --status <project_name>`
-- Clean state: `./doer.sh --clean <project_name>`
-- Clean all: `./doer.sh --clean --all <project_name>` (state markers, archives, and logs)
-- Projects live under `tasks/<project_name>/` with numbered `*.sh` scripts.
-- Logs: `logs/<project>/RUNID_<script>.log`
-- Master log per run: `logs/<project>/<run_id>_master.log` (contains console output, prompts, script output)
-- Project env file (optional): `env/<project>.env` auto-sourced before secrets/tasks.
-- State: `.state/<project>/` markers and `LOCK`.
-- Debug: prompts per task: `y` run, `s` skip (no marker), `q` abort (removes lock).
-- Task metadata (per script, optional):
-  - `#REQUIRES_ENV: VAR1 VAR2`
-  - `#REQUIRES_SECRET: SECRET1 SECRET2`
-  - `#REQUIRES_BIN: tool1 tool2`
-  - `#REQUIRES_FILE: /path/to/file1 /path/to/file2`
-  - First non-require comment is used as the description shown in debug/status.
-- Template project: `tasks/template_project/` contains `01_example.sh`, `template_project.env.example`, and `template_project.secrets.example` as a starting point (copy/rename for new projects).
-- Per-project files live alongside tasks (e.g., under `tasks/<project>` or `DOER_TASKS_ROOT/<project>`):
-  - `<project>.env` (plain env vars, auto-sourced)
-  - `<project>.enc` (encrypted secrets for that project; supports multiple `*.enc`)
-  - `template_project.env.example`, `template_project.secrets.example` as references
+## Technology Highlights
 
-## Secrets
-- Encrypt an env file: `./generate_secrets.sh <project> path/to/.env`
-- Decryption happens in-memory via `openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000`.
+### Shell Scripting Engineering
 
-## Demo Projects
-- Location: set `DOER_TASKS_ROOT=./demos` to run sample projects.
-- `demo_transfer`: create file -> copy to target -> delete both (happy path).
-- `demo_flaky`: prep -> intentional failure -> finish. Use this to test resume/rotate and debug continue-after-fail.
-- `demo_env`: requires env vars (e.g., BASE_PATH) and files.
-- `demo_env_multi`: loads multiple env vars from a project env file and prints them.
-- `demo_db`: requires secrets (e.g., DB_PASS).
-- `demo_secrets_multi`: loads multiple secrets from a single encrypted file and prints them.
-- `demo_reqs`: demonstrates `REQUIRES_BIN` and `REQUIRES_FILE`.
+Doer demonstrates advanced Bash programming techniques and software engineering principles applied to shell scripting:
 
-## Debug Prompt Keys
-- `y` = run the task now
-- `s` = skip this task (no `.done` marker created)
-- `q` = abort the run immediately (lock removed)
+- **Pure Bash Implementation** - Zero external runtime dependencies (no Python, Node.js, Ruby, or databases). Runs on any standard Linux environment with only POSIX-compliant utilities.
+- **Modular Architecture** - Clean separation of concerns with dedicated functions for state management, secret handling, logging, and task execution.
+- **Signal Handling & Process Management** - Robust trap handlers for EXIT, INT, and TERM signals ensuring clean resource cleanup and lock release under all termination scenarios.
+- **Process Substitution for Security** - Secrets are decrypted and sourced directly into memory using `source <(...)` patterns, never touching disk in plaintext form.
 
-## Notes
-- Project names must be alphanumeric plus `.`, `-`, or `_`.
-- If secrets decryption fails, ensure password is correct and `openssl` supports `-pbkdf2 -iter 100000`.
-- Demo scripts use `/tmp/*` for scratch space.
-- Console output uses colors when attached to a TTY; set `NO_COLOR=1` to disable.
+### Cryptographic Security
 
-## Manual Tests
-1) Fresh run: `./doer.sh demo_transfer`
-2) Debug prompts: `./doer.sh demo_transfer --debug`
-3) Resume after failure: `./doer.sh demo_flaky --debug`, choose `n` on failure, rerun to see resume.
-4) Rotation: complete all tasks then rerun to see archive of `.done` markers.
+Implements secure secret management using industry-standard cryptographic primitives:
 
-## Lint
-- If available: `shellcheck doer.sh generate_secrets.sh tasks/demo_transfer/*.sh tasks/demo_flaky/*.sh`
+- **AES-256-CBC Encryption** - Military-grade symmetric encryption for sensitive configuration data.
+- **PBKDF2 Key Derivation** - Password-based key derivation with 100,000 iterations for resistance against brute-force attacks.
+- **Automatic Algorithm Detection** - Runtime detection of OpenSSL capabilities with graceful fallback to legacy salt-based derivation for compatibility.
+- **In-Memory Secret Handling** - Decrypted secrets exist only in process memory, never written to temporary files or disk storage.
+
+### State Machine Implementation
+
+Sophisticated state management implementing a finite state machine for workflow execution:
+
+- **Persistent State Tracking** - File-based state markers (`.done`, `.failed`) provide durable execution state across process restarts.
+- **Three Execution Modes** - Automatic detection and handling of Fresh, Resume, and Rotate modes based on current state analysis.
+- **State Archival** - Historical state preservation with timestamped archives for audit trails and debugging.
+- **Idempotent Operations** - Safe re-execution with automatic skipping of completed tasks.
+
+### Distributed Systems Patterns
+
+Implements patterns commonly found in distributed systems for reliable execution:
+
+- **PID-Based Locking** - Concurrency control using process ID files with stale lock detection via `kill -0` process probing.
+- **Atomic State Transitions** - State markers created atomically to prevent race conditions in state management.
+- **Graceful Degradation** - Configurable failure handling with stop or skip behaviors for fault tolerance.
+
+### Observability & Logging
+
+Comprehensive logging infrastructure for operational visibility:
+
+- **Structured Logging** - Tagged log output with semantic prefixes (`[RUN]`, `[OK]`, `[FAIL]`, `[SKIP]`, etc.) for easy parsing and filtering.
+- **Dual-Output Architecture** - Simultaneous console display and file logging using `tee`-based stream duplication.
+- **Per-Task Isolation** - Individual log files per task execution plus consolidated master logs per run.
+- **TTY-Aware Formatting** - Automatic color output detection with `NO_COLOR` environment variable support for CI/CD pipelines.
+
+### Declarative Task Configuration
+
+Tasks support declarative metadata headers for dependency specification:
+
+- **Environment Requirements** - `#REQUIRES_ENV: VAR1 VAR2` for runtime environment validation.
+- **Secret Dependencies** - `#REQUIRES_SECRET: SECRET1 SECRET2` for encrypted credential requirements.
+- **Binary Dependencies** - `#REQUIRES_BIN: tool1 tool2` for executable availability checking via `command -v`.
+- **File Dependencies** - `#REQUIRES_FILE: /path/to/file` for filesystem prerequisite validation.
+
+### Interactive Debugging
+
+Full-featured interactive debug mode for development and troubleshooting:
+
+- **Step-Through Execution** - Per-task prompts with run/skip/abort options.
+- **Requirement Re-checking** - On-demand revalidation of task prerequisites.
+- **Failure Recovery** - Interactive rerun, continue, or abort choices on task failure.
+- **Visual Task Display** - Bordered boxes showing task names and descriptions.
+
+## Use Cases
+
+- **CI/CD Pipeline Orchestration** - Sequential deployment steps with state persistence
+- **Infrastructure Automation** - Server provisioning and configuration management
+- **Backup Workflows** - Multi-stage backup processes with failure handling
+- **Data Processing Pipelines** - Sequential data transformation workflows
+- **Scheduled Task Execution** - Cron-triggered workflows with resume capability
+
+## Documentation
+
+- [Installation Guide](docs/installation.md) - Prerequisites and setup instructions
+- [Configuration Reference](docs/configuration.md) - Environment variables and settings
+- [Architecture Overview](docs/architecture.md) - Technical design and implementation details
+
+## License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.

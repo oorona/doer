@@ -13,11 +13,10 @@
 Projects are self-contained under `tasks/<project>/` (or `DOER_TASKS_ROOT/<project>/`):
 
 tasks/<project>/
-├── 01_build.sh              # Tasks (numbered, metadata via #REQUIRES_*)
-├── <project>.env            # Project env file (plain, auto-sourced)
-├── <project>.enc            # Encrypted secrets (one or more *.enc supported)
-├── archive/                 # (auto) State archive under .state/<project>/archive/
-└── ...                      # Additional task scripts
+    01_build.sh              # Tasks (numbered, metadata via #REQUIRES_*)
+    <project>.env            # Project env file (plain, auto-sourced)
+    <project>.enc            # Encrypted secrets (one or more *.enc supported)
+    ...                      # Additional task scripts
 
 Other top-level dirs:
 - `.state/<project>/`        # State tracking (LOCK, *.done, *.failed, archive/)
@@ -31,35 +30,49 @@ Other top-level dirs:
 * **Syntax:** Flags first, then project: `./doer.sh [--debug|-d] [--on-fail stop|skip] <project_name>`
 * **Utility Commands:** `--list`, `--status <project_name>`, `--clean [--all] <project_name>`
     * `--list`: show available projects under `tasks/`
-    * `--status`: show lock state and per-task done/pending (includes script description)
-    * `--clean`: remove `.done` markers and `LOCK`; `--clean --all` also removes archives and logs
+    * `--status`: show lock state and per-task done/pending/failed (includes script description)
+    * `--clean`: remove `.done` and `.failed` markers and `LOCK`
+    * `--clean --all`: also removes archives and logs for the project
 * **Arguments/Flags:**
     * `<project_name>`: Required for run/status/clean. Folder name inside `tasks/` (alphanumeric plus `.`, `-`, `_`).
     * `--debug` (or `-d`): Interactive step-by-step mode.
     * `--on-fail stop|skip`: Default `stop`; in non-debug, `skip` continues without marking done on failure.
 * **Validation:**
     * Verify `tasks/<project_name>` exists before creating state/log dirs.
-    * Verify dependencies (`openssl`, `date`, `grep`, `awk`) are installed.
+    * Verify dependencies (`openssl`, `date`, `grep`, `awk`, `find`, `mkdir`, `tee`) are installed.
     * Reject project names with invalid characters.
 
 ### 3.2. Concurrency Locking
 * **Check:** On startup, check for `.state/<project_name>/LOCK`.
-* **Stale Lock Handling:** If `LOCK` exists, check if the PID inside is running.
+* **Stale Lock Handling:** If `LOCK` exists, check if the PID inside is running via `kill -0`.
     * If running: Abort with error.
-    * If not running: Log warning, delete it, and proceed.
-* **Create/Cleanup:** Create `LOCK` with current PID; delete on exit/trap.
+    * If not running: Log warning, delete stale lock, and proceed.
+* **Create/Cleanup:** Create `LOCK` with current PID; delete on exit/trap (EXIT, INT, TERM signals).
 
 ### 3.3. State Management (The "Brain")
 1.  **Scan:** Compare scripts in `tasks/` vs markers in `.state/`.
 2.  **Scenario A (Resume):** Markers exist but not all -> **Resume Mode**. Execute remaining.
-3.  **Scenario B (Restart/Rotate):** All tasks have markers -> **Fresh Run Mode**. Archive old state, start fresh.
+3.  **Scenario B (Restart/Rotate):** All tasks have markers -> **Fresh Run Mode**. Archive old state under `.state/<project>/archive/<run_id>/`, start fresh.
 4.  **Scenario C (Fresh):** No markers -> Start from first script.
+5.  **Failure Markers:** Create `<script>.failed` on task failure; remove on success. Status reports `[FAIL]` when marker exists.
 
 ### 3.4. Secret Management
-* **Decryption:** Prompt for password once. Use `openssl` to decrypt `secrets/<project>.enc`.
-* **Security:** Source decrypted output directly into memory (`source <(...)`). Never write to disk.
+* **Encryption:** AES-256-CBC with PBKDF2 key derivation (100,000 iterations).
+* **Fallback:** Legacy salt-based derivation for older OpenSSL versions without PBKDF2 support.
+* **Multiple Files:** Support multiple encrypted files per project (`*.enc` in project directory).
+* **Per-File Password:** Prompt for password for each encrypted file.
+* **Decryption:** Prompt for password. Use `openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000` to decrypt.
+* **Security:** Source decrypted output directly into memory via process substitution (`source <(...)`). Never write to disk.
 
-### 3.5. Execution Loop & Debug Mode (Updated)
+### 3.5. Environment Configuration
+* **Project Env File:** If `<project>.env` exists in project directory, source it before secrets/tasks.
+* **Environment Overrides:** Support path customization via environment variables:
+    * `DOER_TASKS_ROOT`: Override default `./tasks` location
+    * `DOER_STATE_ROOT`: Override default `./.state` location
+    * `DOER_LOGS_ROOT`: Override default `./logs` location
+    * `DOER_SECRETS_ROOT`: Override default `./secrets` location
+
+### 3.6. Execution Loop & Debug Mode
 Iterate through `tasks/<project_name>/*.sh` in alphanumeric order.
 
 **Step 1: Check Pre-conditions**
@@ -67,61 +80,122 @@ Iterate through `tasks/<project_name>/*.sh` in alphanumeric order.
     * Log `[SKIP]` (Previously completed).
     * Continue to next script.
 
-**Step 2: Interactive Debug Check (New Requirement)**
+**Step 2: Interactive Debug Check**
 * **IF** `--debug` flag is active:
     * Show a box with script name and first-line description from the task script comment.
     * Evaluate metadata (if present):
         * `#REQUIRES_ENV: VAR1 VAR2` (non-empty)
         * `#REQUIRES_SECRET: SECRET1 SECRET2`
-        * `#REQUIRES_BIN: tool1 tool2` (must be available in PATH)
+        * `#REQUIRES_BIN: tool1 tool2` (must be available in PATH via `command -v`)
         * `#REQUIRES_FILE: /path/to/file1 /path/to/file2` (must exist)
     * Prompt user: `[DEBUG] Run '<script_name>'? (y=run, s=skip task, q=abort run) > `
     * **Input Handling (re-prompts on invalid):**
-        * `y` (Yes): Proceed to execution.
-        * `s` (Skip): Log `[SKIP (User Request)]`. Do **not** create `.done` marker. Continue to next script.
-        * `q` (Quit): Log `[ABORT (User Request)]`. Remove LOCK file. Exit script immediately.
+        * `y`/`Y`/Enter: Proceed to execution.
+        * `s`/`S`: Log `[SKIP (User Request)]`. Do **not** create `.done` marker. Continue to next script.
+        * `q`/`Q`/`n`/`N`: Log `[ABORT (User Request)]`. Remove LOCK file. Exit script immediately.
 
-**Step 3: Execution**
+**Step 3: Requirement Validation**
+* Before executing each task, validate all requirements.
+* **On Failure (Debug):** Prompt `Requirements missing. Choose: r=rerun check, s=skip task, q=abort run`
+    * `r`/`R`: Re-check requirements
+    * `s`/`S`: Skip task
+    * `q`/`Q`: Abort run
+* **On Failure (Non-Debug):** Obey `--on-fail` setting (stop or skip).
+
+**Step 4: Execution**
 * Log `[RUN ] <script_name>`.
-* Execute script; stdout/stderr are emitted with `[OUTPUT] ...` and also written to `logs/<project>/<run_id>_<script>.log`.
-* **Success (Exit 0):** Create `.done` marker. Log `[OK  ] <script_name> (Completed in Ns)`.
-* **Failure (Exit != 0):** Log `[FAIL] <script_name> (Exit N)`.
+* Execute script; stdout/stderr are emitted with `[OUTPUT] ...` prefix and also written to `logs/<project>/<run_id>_<script>.log`.
+* **Success (Exit 0):** Create `.done` marker. Remove `.failed` marker if exists. Log `[OK  ] <script_name> (Completed in Ns)`.
+* **Failure (Exit != 0):** Create `.failed` marker. Log `[FAIL] <script_name> (Exit N)`.
     * **IF** `--debug` is active: Prompt `Task failed. Choose: r=rerun, c=continue next, q=abort` (re-prompts on invalid).
     * **ELSE**: If `--on-fail skip`, continue to next task without marking done; otherwise abort immediately.
-* **Requirement failure:** Treated like failure; in debug offer `r` (re-check), `s` (skip), `q` (abort). In non-debug obey `--on-fail` (skip/stop).
-* **Failure markers:** Create `<script>.failed` on failure; remove it on success. Status reports `[FAIL]` when this marker exists.
 
 ## 4. Logging & Dashboard Output
+
+### 4.1. Run Identification
 * **Run ID:** Generate unique ID `YYYYMMDD-HHMMSS`.
-* **Master Log:** Write combined console/task output to `logs/<project>/<run_id>_master.log` in addition to per-task logs.
-* **Project Env:** If `<project>.env` exists inside the project directory (e.g., `tasks/<project>/<project>.env`), source it before secrets/tasks.
-* **Console Output:**
-    ```text
-    [DOER] Run ID: 20231027-0830 | Project: deploy_api | Mode: DEBUG | OnFail: stop
-    ----------------------------------------------------------------
-    [DEBUG] +--------------------------------------+
-    [DEBUG] |02_test.sh                            |
-    [DEBUG] |Describe what the script does...      |
-    [DEBUG] +--------------------------------------+
-    [DEBUG] Run '02_test.sh'? (y=run, s=skip task, q=abort run) >
-    [RUN ] 02_test.sh ...
-    [OUTPUT] <script output lines...>
-    [OK  ] 02_test.sh (Completed in 45s)
-    ----------------------------------------------------------------
-    ```
-* **Colors:** Distinct colors per tag (DEBUG, INFO, OUTPUT, WARN, RUN, OK/DONE, FAIL/ERROR/ABORT, SKIP, LOCK, PEND) with `NO_COLOR` support.
+
+### 4.2. Log Files
+* **Master Log:** Write combined console/task output to `logs/<project>/<run_id>_master.log`.
+* **Per-Task Logs:** Write individual task output to `logs/<project>/<run_id>_<script>.log`.
+
+### 4.3. Console Output Format
+[DOER] Run ID: 20231027-0830 | Project: deploy_api | Mode: DEBUG | OnFail: stop
+----------------------------------------------------------------
+[DEBUG] +--------------------------------------+
+[DEBUG] |02_test.sh                            |
+[DEBUG] |Describe what the script does...      |
+[DEBUG] +--------------------------------------+
+[DEBUG] Run '02_test.sh'? (y=run, s=skip task, q=abort run) >
+[RUN ] 02_test.sh ...
+[OUTPUT] <script output lines...>
+[OK  ] 02_test.sh (Completed in 45s)
+----------------------------------------------------------------
+
+### 4.4. Color Support
+* **Tags:** Distinct colors per tag:
+    * `[DOER]`: Magenta - Run metadata
+    * `[INFO]`: White - Informational messages
+    * `[DEBUG]`: Magenta - Debug prompts and boxes
+    * `[RUN]`: Cyan - Task execution start
+    * `[OUTPUT]`: Blue - Task output lines
+    * `[OK]`: Green - Task success
+    * `[DONE]`: Green - Overall completion
+    * `[WARN]`: Yellow - Warnings
+    * `[SKIP]`: Yellow - Skipped tasks
+    * `[FAIL]`: Red - Task failure
+    * `[ERROR]`: Red - Errors
+    * `[ABORT]`: Red - Aborted runs
+    * `[LOCK]`: Magenta - Lock status
+    * `[PEND]`: Blue - Pending tasks
+* **TTY Detection:** Automatic color selection based on terminal attachment.
+* **NO_COLOR:** Support `NO_COLOR=1` environment variable to disable colors (for CI/CD pipelines).
 
 ## 5. Technical Implementation Details
-* **Encryption Standard:** `openssl enc -aes-256-cbc -pbkdf2 -iter 100000`
-* **User Input:** Use `read` with validation loops in debug mode (single-char decisions).
-* **Traps:** Ensure `LOCK` file is deleted even if user hits `Ctrl+C`.
-* **Descriptions:** First comment line of each task script is used for status/debug display.
-* **Cleaning:** `--clean` removes markers/LOCK; `--clean --all` also deletes per-project logs and state archives.
-* **Secrets:** Support multiple encrypted files per project stored alongside tasks: `<project>.enc` and/or `*.enc` in the project directory (prompt per file, in-memory source).
-* **Project Env:** If `env/<project>.env` exists, source it before secrets/tasks.
 
-## 6. Deliverables
-1.  **`doer.sh`**: The main script implementing the logic.
-2.  **`generate_secrets.sh`**: Utility for .env encryption (writes `<project>.enc` into the project directory).
-3.  **Demo Tasks**: Dummy scripts to demonstrate debug stepping (including flaky/failure flow, env/secret/bin/file requirements).
-4.  **Template Project**: `tasks/template_project/` containing example task, env example, and secrets example for cloning new projects.
+### 5.1. Encryption
+* **Standard:** `openssl enc -aes-256-cbc -pbkdf2 -iter 100000 -salt`
+* **Fallback:** Legacy `-salt` method for older OpenSSL versions
+
+### 5.2. User Input
+* Single-character decisions with validation loops in debug mode.
+* Password prompts (twice for confirmation) during encryption.
+
+### 5.3. Process Management
+* **Traps:** Handle EXIT, INT, TERM signals to ensure LOCK cleanup.
+* **Tee-based Logging:** `exec > >(tee -a "$master_log") 2>&1` for simultaneous console and file output.
+* **Process Substitution:** `source <(printf '%s\n' "$secret_env")` for in-memory secret handling.
+
+### 5.4. Task Metadata
+* First non-shebang, non-require comment line = task description (max 70 chars for display).
+* Metadata headers extracted via grep/awk.
+
+### 5.5. Cleaning
+* `--clean`: Remove `.done` and `.failed` markers, LOCK file.
+* `--clean --all`: Also delete per-project logs and state archives.
+
+## 6. Template Project
+Location: `tasks/template_project/`
+
+Contents:
+* `01_example.sh`: Example task demonstrating all requirement types
+* `template_project.env.example`: Plain environment variables template
+* `template_project.secrets.example`: Secrets file template for encryption
+
+## 7. Demo Projects
+Location: `demos/` (set `DOER_TASKS_ROOT=./demos` to use)
+
+* `demo_transfer`: File create/transfer/delete workflow (happy path)
+* `demo_flaky`: Resume/failure handling demonstration
+* `demo_env`: Environment variable requirement validation
+* `demo_env_multi`: Multiple env vars from single file
+* `demo_db`: Secrets requirement validation
+* `demo_reqs`: Binary and file requirement demonstration
+* `demo_secrets_multi`: Multiple secrets from single encrypted file
+
+## 8. Deliverables
+1.  **`doer.sh`**: Main orchestrator script (~713 lines)
+2.  **`generate_secrets.sh`**: Encryption utility for creating `.enc` files
+3.  **Demo Tasks**: Sample projects demonstrating all features
+4.  **Template Project**: Starter template for creating new projects
+5.  **Documentation**: README, installation, configuration, and architecture guides

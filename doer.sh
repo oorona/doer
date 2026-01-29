@@ -304,9 +304,11 @@ decrypt_secrets() {
     echo
 
     local secret_env
-    if ! secret_env="$(openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000 -in "$secret_file" -pass pass:"$secret_pw")"; then
-      printf "%s Failed to decrypt secrets file '%s'. Ensure password and openssl support for -pbkdf2/-iter 100000.\n" "$TAG_ERROR" "$secret_file" >&2
-      exit 1
+    if ! secret_env="$(openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000 -in "$secret_file" -pass pass:"$secret_pw" 2>/dev/null)"; then
+      if ! secret_env="$(openssl enc -d -aes-256-cbc -in "$secret_file" -pass pass:"$secret_pw" 2>/dev/null)"; then
+        printf "%s Failed to decrypt secrets file '%s'. Ensure password is correct and OpenSSL supports required cipher/KDF (pbkdf2 or legacy).\n" "$TAG_ERROR" "$secret_file" >&2
+        exit 1
+      fi
     fi
 
     # shellcheck disable=SC1090

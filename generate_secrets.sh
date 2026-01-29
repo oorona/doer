@@ -7,8 +7,8 @@ script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 tasks_root="${DOER_TASKS_ROOT:-${script_dir}/tasks}"
 
 usage() {
-  echo "Usage: $0 <project_name> <env_file>" >&2
-  echo "Encrypts <env_file> into tasks/<project_name>/<project_name>.enc (or DOER_TASKS_ROOT)" >&2
+  echo "Usage: $0 <project_name> [env_file]" >&2
+  echo "Encrypts env_file (default: tasks/<project>/<project>.env) into tasks/<project>/<project>.enc (or DOER_TASKS_ROOT)" >&2
   exit 1
 }
 
@@ -20,15 +20,19 @@ require_cmd() {
   fi
 }
 
+openssl_supports_pbkdf2() {
+  openssl enc -aes-256-cbc -pbkdf2 -iter 1 -k test -P >/dev/null 2>&1
+}
+
 main() {
   require_cmd openssl
 
-  if [[ $# -ne 2 ]]; then
+  if [[ $# -lt 1 || $# -gt 2 ]]; then
     usage
   fi
 
   local project="$1"
-  local env_file="$2"
+  local env_file="${2:-${tasks_root}/${project}/${project}.env}"
 
   if [[ ! -f "$env_file" ]]; then
     echo "[ERROR] Env file not found: ${env_file}" >&2
@@ -53,7 +57,15 @@ main() {
     exit 1
   fi
 
-  if openssl enc -aes-256-cbc -pbkdf2 -iter 100000 -salt -in "$env_file" -out "$output_file" -pass pass:"$pass1"; then
+  local openssl_args
+  if openssl_supports_pbkdf2; then
+    openssl_args=(-aes-256-cbc -pbkdf2 -iter 100000 -salt -in "$env_file" -out "$output_file" -pass pass:"$pass1")
+  else
+    echo "[WARN] OpenSSL missing -pbkdf2/-iter support; using legacy key derivation." >&2
+    openssl_args=(-aes-256-cbc -salt -in "$env_file" -out "$output_file" -pass pass:"$pass1")
+  fi
+
+  if openssl enc "${openssl_args[@]}"; then
     echo "[OK] Encrypted secrets written to ${output_file}"
   else
     echo "[ERROR] Encryption failed." >&2
