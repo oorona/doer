@@ -76,9 +76,9 @@ Full-featured interactive debug mode for development and troubleshooting:
 
 ## Documentation
 
-- [Installation Guide](docs/installation.md) - Prerequisites and setup instructions
+- [Installation Guide](docs/INSTALLATION.md) - Prerequisites and setup instructions
 - [Configuration Reference](docs/configuration.md) - Environment variables and settings
-- [Architecture Overview](docs/architecture.md) - Technical design and implementation details
+- [Architecture Overview](docs/ARCHITECTURE.md) - Technical design and implementation details
 
 ## License
 
