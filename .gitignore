@@ -1,0 +1,7 @@
+logs/
+.state/
+*.enc
+tasks/*/*.env
+tasks/*/*.secrets
+!*.example
+.claude/
